@@ -29,7 +29,7 @@ td span{padding:4px 10px;border-radius:16px;font-size:13px}
 <main>
 <h1 id="title">人员名单校验</h1>
 <section id="upload" class="row">
-<div><h2>上传人员名单</h2><p>UTF-8 编码的 CSV 文件 · 表头需包含 name、email、department</p></div>
+<div><h2>上传人员名单</h2><p>UTF-8 编码的 CSV 文件 · 最大 10 MB · 表头需包含 name、email、department</p></div>
 <input type="file" id="file" accept=".csv" hidden>
 <button class="primary" id="choose">↑　选择 CSV 并校验</button>
 </section>
@@ -44,8 +44,8 @@ let current, version = 0
 async function request(path,options){
   const res = await fetch(api+path,options)
   const data = await res.json()
-  if(!res.ok) throw Error(data)
-  return data
+  if(!res.ok || !data.success) throw Error(data.message || "请求失败")
+  return data.data
 }
 function screen(history){
   version++
@@ -110,7 +110,7 @@ function detail(r){
     Array.from($('filters').children).forEach((b,i)=>b.classList.toggle('active',i===index))
     body.replaceChildren()
     for(const item of r.records){
-      const bad=item.errors.length>0
+      const bad=!item.valid
       if(index && index!==(bad?2:1)) continue
       const tr=row(body,[item.number,item.name,item.email,item.department,'',item.errors.join('；')||'—'])
       const tag=document.createElement('span')
@@ -139,7 +139,9 @@ $('file').onchange=async e=>{
   $('choose').disabled=true
   empty('正在校验 '+file.name+' …')
   try{
-    current=await request('',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name)},body:file})
+    const body=new FormData()
+    body.append('file',file)
+    current=await request('',{method:'POST',body})
     if(token===version) detail(current)
   }catch(err){
     if(token===version){
@@ -172,3 +174,4 @@ $('past').onclick=()=>historyView()
 $('home').click()
 </script>
 </html>
+
