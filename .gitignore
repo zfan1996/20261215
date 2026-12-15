@@ -1,0 +1,7 @@
+target/
+*.db*
+.idea/
+*.iml
+*.log
+.vscode/
+*.sqlite*
