@@ -23,6 +23,8 @@ java -jar target/csv-check.jar
 java -jar target/csv-check.jar --server.port=9090 --validator.database=./data/demo.db
 ```
 
+上述 Maven 和 Java 命令在 Windows、macOS 和 Linux 下通用。在 macOS 或 Linux 终端测试接口时，将下文示例中的 `curl.exe` 换成 `curl` 即可，无需 `.exe` 后缀。
+
 ## 代码结构
 
 | 位置 | 职责 |
