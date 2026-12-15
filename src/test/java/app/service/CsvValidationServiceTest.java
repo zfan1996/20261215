@@ -55,12 +55,22 @@ class CsvValidationServiceTest {
         assertThat(parse(csv).get(1).valid()).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void exportStartsWithUtf8BomImmediatelyBeforeHeader(boolean valid) {
+        byte[] bytes = exporter.export(parse(HEADER + "张三,a@b.cn,研发\n李四,,测试"), valid);
+        assertThat(bytes).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        assertThat(new String(bytes, 3, bytes.length - 3, UTF_8))
+                .startsWith(valid ? HEADER : "record_number,name,email,department,errors\r\n")
+                .contains(valid ? "张三" : "李四");
+    }
+
     @Test
     void headerOnly() {
         List<CheckedRow> rows = parse(HEADER);
         assertThat(rows).isEmpty();
-        assertThat(new String(exporter.export(rows, true), UTF_8)).isEqualTo(HEADER);
-        assertThat(new String(exporter.export(rows, false), UTF_8)).isEqualTo("record_number,name,email,department,errors\r\n");
+        assertThat(new String(exporter.export(rows, true), UTF_8)).isEqualTo("\uFEFF" + HEADER);
+        assertThat(new String(exporter.export(rows, false), UTF_8)).isEqualTo("\uFEFFrecord_number,name,email,department,errors\r\n");
     }
 
     @Test

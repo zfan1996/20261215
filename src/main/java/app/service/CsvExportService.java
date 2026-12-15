@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 public class CsvExportService {
     public byte[] export(List<CheckedRow> rows, boolean valid) {
         StringWriter out = new StringWriter();
+        out.write('\uFEFF'); // 帮助 Excel 在直接打开 CSV 时识别 UTF-8
         try (CSVPrinter csv = new CSVPrinter(out, CSVFormat.DEFAULT)) {
             if (valid) csv.printRecord("name", "email", "department");
             else csv.printRecord("record_number", "name", "email", "department", "errors");

@@ -1,23 +1,25 @@
-# AI 使用记录（初稿）
+# AI 使用记录
 
-本轮使用 OpenAI Codex 在现有 Git 工作区重建 Java 后端，沿用原型页面布局，改为 Spring Boot 静态资源与标准表单上传。以下为真实交互摘录及验证记录。
+使用 OpenAI Codex 拆分需求、实现 Spring Boot 服务并运行测试。以下摘录保留了影响实现的关键交互，省略了个人环境信息。
 
-## 1. 先划分职责
+## 1. 划分职责并验证事务
 
 > 用户：严禁在 Controller 中写 CSV 解析、规则校验或 SQL。
 
-> Codex：Controller 只处理 HTTP 参数和响应，校验在开启写入事务前完成。
+Codex 将文件解析、逐行校验和历史写入拆开。上传文件通过解析后，`UploadHistoryService.save` 在同一个事务里写入批次和明细。集成测试让 SQLite 在第二条明细插入时主动报错，确认两张表都没有残留记录。
 
-UploadService 调用 CsvValidationService，再调用独立的 UploadHistoryService.save。校验期间不持有 SQLite 写事务。ValidationEngine 使用每次上传独立的邮箱集合，单测检查首条无效、后续同邮箱有效及大小写重复。
+## 2. 从 Excel 乱码定位到文件编码
 
-## 2. 验证数据库操作
+> 用户：我发现下载出来的 valid.csv 和 invalid.csv 在 WPS 中中文正常，但在 Microsoft Excel 中打开是乱码（典型的 UTF-8 无 BOM 问题）。
 
-> Codex：接下来会把批次和明细放进同一个事务，并用测试模拟明细写入失败，确认不会留下半条历史。
+检查发现，下载接口已声明 UTF-8，旧版 `CsvExportService` 也按 UTF-8 编码，但文件直接从表头开始。Excel 打开本地文件时无法读取原来的 HTTP 响应头，缺少 BOM 可能导致它误判编码。
 
-集成测试初次编译时，测试数据库路径中的 Spring 占位符多写了反斜杠。修正后运行 Maven 打包，15 项测试全部通过。UploadIntegrationTest.rollbackOnDetailFailure 在临时库创建触发器阻止写入第二条明细，断言 batch 和 record 均为零条。
+> 用户：请在导出 CSV 的逻辑中，在输出内容最前面加上 UTF-8 BOM（\uFEFF），并确保响应编码为 UTF-8（不影响原有的 CSV 解析读取逻辑）。
 
-## 3. 验证重启后的真实下载
+Codex 在两类导出共用的写入流程中，先写入一次 `\uFEFF`，再写表头。上传解析逻辑保持不变。历史下载也会重新生成文件，无需重新上传。
 
-> Codex：重启 Java 进程后，两份 CSV 的内容分别与重启前一致。
+## 3. 检查修复结果
 
-check.cjs 启动已打包的 JAR，通过 Edge 上传缺列文件和官方样例。核对总数 6、合格 3、不合格 3，检查筛选序号以及引号内的逗号。关闭 Java 进程后复用同一路径启动，从历史详情下载两份 CSV，逐份比较 UTF-8 文本。另在空目录中启动，确认自动生成 data/validator.db。上述检查由 AI 调用工具执行，尚未记录真人手动验收。
+新增两项参数化用例，分别检查两种 CSV 的前三个字节为 `EF BB BF`，后面紧接正确表头，并核对中文内容。同步更新纯表头用例和 MockMvc 下载断言，检查响应编码与完整文件内容。
+
+Codex 执行 `mvn -o package`，**17 项测试全部通过**，包括 14 项单元测试和 3 项集成测试。已验证文件字节和接口响应，尚未用 Excel 客户端复核修复后的显示效果。

@@ -54,11 +54,13 @@ class UploadIntegrationTest {
                 .andExpect(jsonPath("$.data.records[2].errors[0]").value("邮箱重复"));
         mvc.perform(get(path + "/valid.csv")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=valid.csv"))
-                .andExpect(content().string("name,email,department\r\n张三,zhangsan@example.com,研发\r\n李四,lisi@example.com,测试\r\n\"孙七,实习\",sunqi@example.com,研发\r\n"));
+                .andExpect(content().contentType("text/csv;charset=UTF-8"))
+                .andExpect(content().string("\uFEFFname,email,department\r\n张三,zhangsan@example.com,研发\r\n李四,lisi@example.com,测试\r\n\"孙七,实习\",sunqi@example.com,研发\r\n"));
         mvc.perform(get(path + "/invalid.csv")).andExpect(status().isOk())
-                .andExpect(content().string("record_number,name,email,department,errors\r\n3,王五,ZHANGSAN@example.com,运营,邮箱重复\r\n4,,empty@example.com,研发,姓名不能为空\r\n5,赵六,invalid-email,财务,邮箱格式错误\r\n"));
-        mvc.perform(get(API + "/" + latest() + "/valid.csv")).andExpect(content().string("name,email,department\r\n"));
-        mvc.perform(get(API + "/" + latest() + "/invalid.csv")).andExpect(content().string("record_number,name,email,department,errors\r\n"));
+                .andExpect(content().contentType("text/csv;charset=UTF-8"))
+                .andExpect(content().string("\uFEFFrecord_number,name,email,department,errors\r\n3,王五,ZHANGSAN@example.com,运营,邮箱重复\r\n4,,empty@example.com,研发,姓名不能为空\r\n5,赵六,invalid-email,财务,邮箱格式错误\r\n"));
+        mvc.perform(get(API + "/" + latest() + "/valid.csv")).andExpect(content().string("\uFEFFname,email,department\r\n"));
+        mvc.perform(get(API + "/" + latest() + "/invalid.csv")).andExpect(content().string("\uFEFFrecord_number,name,email,department,errors\r\n"));
     }
 
     @Test
